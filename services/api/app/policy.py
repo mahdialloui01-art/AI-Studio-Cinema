@@ -12,7 +12,8 @@ CAPABILITIES = {
     "modules": {
         "project_management": "available",
         "text_planning": "deterministic_outline_template",
-        "text_generation": "not_integrated",
+        "text_generation": "open_model_adapter_requires_configuration",
+        "ai_director_chat": "open_model_adapter_requires_configuration",
         "image_generation": "not_integrated",
         "video_generation": "not_integrated",
         "voice_generation": "not_integrated",
