@@ -1,18 +1,38 @@
 import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from .models import CreateProject, Project, Stage
 from .orchestrator import next_stage, stage_progress
 from .policy import CAPABILITIES, FREE_ONLY
+from .database import init_db, save_project, get_project as read_project, list_projects as read_projects
 
-app = FastAPI(title="AI Studio Cinema API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+app = FastAPI(title="AI Studio Cinema API", version="0.2.0", lifespan=lifespan)
 origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "*").split(",") if v.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
-PROJECTS: dict[str, Project] = {}
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/health")
 def health():
-    return {"status":"ok","service":"AI Studio Cinema API","mode":"free_only_scaffold","free_only":FREE_ONLY,"ai_generation":"not_integrated"}
+    return {
+        "status": "ok",
+        "service": "AI Studio Cinema API",
+        "version": "0.2.0",
+        "mode": "free_only_scaffold",
+        "free_only": FREE_ONLY,
+        "ai_generation": "not_integrated",
+        "project_storage": "sqlite",
+    }
 
 @app.get("/api/capabilities")
 def capabilities():
@@ -22,23 +42,22 @@ def capabilities():
 @app.post("/api/projects", response_model=Project, status_code=201)
 def create_project(payload: CreateProject):
     project = Project(**payload.model_dump())
-    PROJECTS[project.id] = project
-    return project
+    return save_project(project)
 
 @app.get("/api/projects", response_model=list[Project])
 def list_projects():
-    return sorted(PROJECTS.values(), key=lambda p: p.created_at, reverse=True)
+    return read_projects()
 
 @app.get("/api/projects/{project_id}", response_model=Project)
 def get_project(project_id: str):
-    project = PROJECTS.get(project_id)
+    project = read_project(project_id)
     if project is None:
         raise HTTPException(404, "Project not found")
     return project
 
 @app.post("/api/projects/{project_id}/advance", response_model=Project)
 def advance_project(project_id: str):
-    project = PROJECTS.get(project_id)
+    project = read_project(project_id)
     if project is None:
         raise HTTPException(404, "Project not found")
     if project.stage in (Stage.review, Stage.approved, Stage.publishing, Stage.published):
@@ -46,11 +65,11 @@ def advance_project(project_id: str):
     project.stage = next_stage(project.stage)
     project.progress = stage_progress(project.stage)
     project.status = "processing"
-    return project
+    return save_project(project)
 
 @app.post("/api/projects/{project_id}/approve-publish", response_model=Project)
 def approve_publish(project_id: str):
-    project = PROJECTS.get(project_id)
+    project = read_project(project_id)
     if project is None:
         raise HTTPException(404, "Project not found")
     if project.stage != Stage.review:
@@ -59,4 +78,4 @@ def approve_publish(project_id: str):
     project.stage = Stage.approved
     project.progress = 100
     project.status = "approved"
-    return project
+    return save_project(project)
