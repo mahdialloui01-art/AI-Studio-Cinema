@@ -93,6 +93,21 @@ async def ai_develop(project_id: str, payload: AIDevelopRequest):
     project.status = "ai_draft_ready"
     return save_project(project)
 
+
+@app.patch("/api/projects/{project_id}/plan", response_model=Project)
+def update_project_plan(project_id: str, payload: UpdateProjectPlan):
+    project = read_project(project_id)
+    if project is None:
+        raise HTTPException(404, "Project not found")
+    if project.stage not in (Stage.planning, Stage.scripting):
+        raise HTTPException(409, "The screenplay can only be edited before production advances")
+    try:
+        project.plan = UpdateProjectPlan.validate_plan(payload.plan)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    project.status = "script_edited"
+    return save_project(project)
+
 @app.post("/api/projects/{project_id}/advance", response_model=Project)
 def advance_project(project_id: str):
     project = read_project(project_id)
