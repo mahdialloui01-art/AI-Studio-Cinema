@@ -19,7 +19,8 @@ class _ScreenplayEditorPageState extends State<ScreenplayEditorPage> {
   final _title = TextEditingController();
   final _logline = TextEditingController();
   final _synopsis = TextEditingController();
-  Map<String, dynamic> _planData = {};\n  List<Map<String, dynamic>> _characters = [];
+  Map<String, dynamic> _planData = {};
+  List<Map<String, dynamic>> _characters = [];
   List<Map<String, dynamic>> _scenes = [];
   bool _loading = true;
   bool _saving = false;
