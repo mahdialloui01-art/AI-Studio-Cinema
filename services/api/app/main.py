@@ -8,7 +8,7 @@ from .orchestrator import next_stage, stage_progress
 from .planner import build_plan
 from .policy import CAPABILITIES, FREE_ONLY
 from .database import init_db, save_project, get_project as read_project, list_projects as read_projects
-from .ai_engine import ChatRequest, chat as ai_chat, ai_status,
+from .ai_engine import ChatRequest, chat as ai_chat, ai_status
 from .ai_development import develop_project as ai_develop_project
 
 @asynccontextmanager
@@ -16,7 +16,7 @@ async def lifespan(app: FastAPI):
     init_db()
     yield
 
-app = FastAPI(title="AI Studio Cinema API", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="AI Studio Cinema API", version="0.4.1", lifespan=lifespan)
 origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "*").split(",") if v.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -34,7 +34,7 @@ def health():
     return {
         "status": "ok",
         "service": "AI Studio Cinema API",
-        "version": "0.4.0",
+        "version": "0.4.1",
         "mode": "free_only_scaffold",
         "free_only": FREE_ONLY,
         "ai_generation": "requires_open_model_endpoint",
