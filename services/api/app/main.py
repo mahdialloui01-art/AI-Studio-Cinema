@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from .models import CreateProject, Project, Stage
 from .orchestrator import next_stage, stage_progress
+from .planner import build_plan
 from .policy import CAPABILITIES, FREE_ONLY
 from .database import init_db, save_project, get_project as read_project, list_projects as read_projects
 
@@ -12,7 +13,7 @@ async def lifespan(app: FastAPI):
     init_db()
     yield
 
-app = FastAPI(title="AI Studio Cinema API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="AI Studio Cinema API", version="0.3.0", lifespan=lifespan)
 origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "*").split(",") if v.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -27,16 +28,16 @@ def health():
     return {
         "status": "ok",
         "service": "AI Studio Cinema API",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "mode": "free_only_scaffold",
         "free_only": FREE_ONLY,
         "ai_generation": "not_integrated",
+        "planning_engine": "deterministic_outline",
         "project_storage": "sqlite",
     }
 
 @app.get("/api/capabilities")
 def capabilities():
-    """Expose honest feature status and the no-paid-services policy."""
     return CAPABILITIES
 
 @app.post("/api/projects", response_model=Project, status_code=201)
@@ -54,6 +55,17 @@ def get_project(project_id: str):
     if project is None:
         raise HTTPException(404, "Project not found")
     return project
+
+@app.post("/api/projects/{project_id}/plan", response_model=Project)
+def plan_project(project_id: str):
+    project = read_project(project_id)
+    if project is None:
+        raise HTTPException(404, "Project not found")
+    if project.stage not in (Stage.planning, Stage.scripting):
+        raise HTTPException(409, "Planning is only available before production advances")
+    project.plan = build_plan(project)
+    project.status = "planned"
+    return save_project(project)
 
 @app.post("/api/projects/{project_id}/advance", response_model=Project)
 def advance_project(project_id: str):
