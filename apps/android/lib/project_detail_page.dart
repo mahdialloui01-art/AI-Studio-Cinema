@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:video_player/video_player.dart';
 import 'screenplay_editor_page.dart';
 
 const _projectApiBaseUrl = String.fromEnvironment(
@@ -22,6 +23,36 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
   bool _working = false;
   String? _error;
   final _instruction = TextEditingController();
+  bool _renderingVideo = false;
+  VideoPlayerController? _videoController;
+  String? _videoMessage;
+
+  Future<void> _renderVideo() async {
+    if (_renderingVideo) return;
+    setState(() { _renderingVideo = true; _error = null; _videoMessage = 'جارٍ إنشاء فيديو المعاينة...'; });
+    try {
+      final response = await http.post(Uri.parse('$_projectApiBaseUrl/api/projects/${widget.projectId}/render-video'));
+      final data = jsonDecode(response.body);
+      if (response.statusCode != 200) {
+        final detail = data is Map ? data['detail'] : null;
+        throw Exception(detail?.toString() ?? 'فشل توليد الفيديو (${response.statusCode})');
+      }
+      final relative = data['video_url']?.toString();
+      if (relative == null || relative.isEmpty) throw Exception('الخادم لم يُرجع رابط الفيديو.');
+      final uri = Uri.parse(_projectApiBaseUrl).resolve(relative);
+      final next = VideoPlayerController.networkUrl(uri);
+      await next.initialize();
+      await _videoController?.dispose();
+      if (!mounted) { await next.dispose(); return; }
+      setState(() { _videoController = next; _videoMessage = data['message']?.toString(); });
+      await next.setLooping(true);
+      await next.play();
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString().replaceFirst('Exception: ', ''); _videoMessage = null; });
+    } finally {
+      if (mounted) setState(() => _renderingVideo = false);
+    }
+  }
 
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
@@ -61,7 +92,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
   @override
   void initState() { super.initState(); _load(); }
   @override
-  void dispose() { _instruction.dispose(); super.dispose(); }
+  void dispose() { _instruction.dispose(); _videoController?.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +167,41 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     padding: const EdgeInsets.only(top: 10),
                     child: Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
                   ),
+
+                  const SizedBox(height: 20),
+                  const Text('إنتاج الفيديو', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  const Text('أنشئ الآن فيديو معاينة متحركاً من ترتيب المشاهد والنصوص. لا يحتاج إلى API مدفوع أو GPU سحابي.',
+                    style: TextStyle(color: Colors.white70, height: 1.5)),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: _renderingVideo || scenes.isEmpty ? null : _renderVideo,
+                    icon: _renderingVideo
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.movie_creation_outlined),
+                    label: Text(_renderingVideo ? 'جارٍ إنشاء الفيديو...' : 'ولّد فيديو المعاينة MP4'),
+                  ),
+                  if (_videoMessage != null) Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(_videoMessage!, style: const TextStyle(color: Colors.lightBlueAccent, fontSize: 12)),
+                  ),
+                  if (_videoController?.value.isInitialized == true) ...[
+                    const SizedBox(height: 12),
+                    AspectRatio(
+                      aspectRatio: _videoController!.value.aspectRatio,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: VideoPlayer(_videoController!),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _videoController!.value.isPlaying
+                          ? _videoController!.pause()
+                          : _videoController!.play(),
+                      icon: Icon(_videoController!.value.isPlaying ? Icons.pause : Icons.play_arrow),
+                      label: const Text('تشغيل / إيقاف'),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   Text('المعالجة: ${plan?['title'] ?? 'لم يُنشأ مخطط بعد'}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   if (plan != null) ...[
