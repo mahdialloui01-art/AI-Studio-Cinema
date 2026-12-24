@@ -17,18 +17,54 @@ class AiDirectorPage extends StatefulWidget {
 class _AiDirectorPageState extends State<AiDirectorPage> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
-  final List<Map<String, String>> _messages = [
-    {
-      'role': 'assistant',
-      'content': 'مرحباً! أنا AI Director. أخبرني بفكرة فيلمك أو مسلسلِك وسأساعدك في تطويرها. يلزم ربط نموذج مفتوح بالخادم حتى أتمكن من الرد.'
-    }
-  ];
+  final List<Map<String, String>> _messages = [];
   bool _sending = false;
+  bool _checking = true;
+  bool _engineAvailable = false;
+  String _engineMessage = 'نفحص اتصال محرك الذكاء الاصطناعي...';
   String? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _messages.add({
+      'role': 'assistant',
+      'content': 'مرحباً! أنا AI Director، مساعدك في تطوير الأفلام والمسلسلات والإعلانات. اكتب فكرتك لنبدأ.'
+    });
+    _checkEngine();
+  }
+
+  Future<void> _checkEngine() async {
+    try {
+      final response = await http.get(Uri.parse('$_apiBaseUrl/api/ai/status'));
+      final data = jsonDecode(response.body);
+      if (!mounted) return;
+      setState(() {
+        _engineAvailable = response.statusCode == 200 && data['available'] == true;
+        _engineMessage = _engineAvailable
+            ? 'المحرك متصل: ${data['model'] ?? 'نموذج مفتوح'}'
+            : 'واجهة AI جاهزة، لكن نموذج الذكاء الاصطناعي لم يُربط بالخادم بعد.';
+        _checking = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _engineAvailable = false;
+        _engineMessage = 'تعذر الوصول إلى API. تحقق من عنوان الخادم.';
+        _checking = false;
+      });
+    }
+  }
 
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
+    final history = _messages
+        .where((m) => m['role'] == 'user' || m['role'] == 'assistant')
+        .toList()
+        .take(12)
+        .map((m) => {'role': m['role'], 'content': m['content']})
+        .toList();
     setState(() {
       _messages.add({'role': 'user', 'content': text});
       _controller.clear();
@@ -36,19 +72,10 @@ class _AiDirectorPageState extends State<AiDirectorPage> {
       _status = null;
     });
     try {
-      final history = _messages
-          .where((m) => m['role'] != 'assistant' || _messages.indexOf(m) != 0)
-          .toList()
-          .take(12)
-          .map((m) => {'role': m['role'], 'content': m['content']})
-          .toList();
       final response = await http.post(
         Uri.parse('$_apiBaseUrl/api/ai/chat'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'message': text,
-          'history': history.length > 1 ? history.sublist(0, history.length - 1) : [],
-        }),
+        body: jsonEncode({'message': text, 'history': history}),
       );
       final data = jsonDecode(response.body);
       if (response.statusCode == 200) {
@@ -88,8 +115,24 @@ class _AiDirectorPageState extends State<AiDirectorPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('AI Director')),
+    appBar: AppBar(
+      title: const Text('AI Director'),
+      actions: [
+        IconButton(onPressed: _checking ? null : _checkEngine, icon: const Icon(Icons.refresh)),
+      ],
+    ),
     body: Column(children: [
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        color: _engineAvailable ? const Color(0xFF123B32) : const Color(0xFF3B2B16),
+        child: Row(children: [
+          Icon(_engineAvailable ? Icons.check_circle : Icons.info_outline,
+            color: _engineAvailable ? Colors.greenAccent : Colors.orangeAccent, size: 18),
+          const SizedBox(width: 8),
+          Expanded(child: Text(_engineMessage, style: const TextStyle(fontSize: 12))),
+        ]),
+      ),
       Expanded(
         child: ListView.builder(
           controller: _scroll,
