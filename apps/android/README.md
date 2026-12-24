@@ -1,12 +1,19 @@
 # Android app (Flutter)
-Arabic RTL control console for AI Studio Cinema. The phone handles project creation and review; long-running media generation belongs on cloud workers.
+
+واجهة عربية RTL على الهاتف لإدارة استوديو AI Studio Cinema ومراجعة المشاريع. الهاتف هو مركز التحكم؛ المعالجة الثقيلة مستهدفة على موارد سحابية مجانية عند توفرها.
+
+## سياسة الاستخدام
+
+- لا خدمات مدفوعة أو اشتراكات أو فوترة تلقائية.
+- إذا لم تتوفر موارد GPU مجانية، يجب أن تنتظر المهمة أو تتوقف مؤقتاً بدلاً من الانتقال إلى مزود مدفوع.
+- لا تنشر إلى YouTube دون موافقة صريحة منفصلة.
 
 ## Build
+
 ```bash
 cd apps/android
 flutter pub get
 flutter run --dart-define=API_BASE_URL=https://YOUR-API.onrender.com
 ```
-For Android emulator local API use the default `http://10.0.2.2:8000`.
 
-The current screen creates projects and lists their pipeline status. Real AI media generation is not connected yet.
+الموجود حالياً: إنشاء المشاريع وعرض مراحلها. توليد النصوص والصور والفيديو والصوت والمونتاج الآلي لم يتم ربطه بعد.
