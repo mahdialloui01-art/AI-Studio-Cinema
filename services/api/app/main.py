@@ -1,8 +1,10 @@
 import os
+import re
+from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from .models import CreateProject, Project, Stage, UpdateProjectPlan
 from .orchestrator import next_stage, stage_progress
@@ -11,6 +13,7 @@ from .policy import CAPABILITIES, FREE_ONLY
 from .database import init_db, save_project, get_project as read_project, list_projects as read_projects
 from .ai_engine import ChatRequest, chat as ai_chat, ai_status
 from .ai_development import develop_project as ai_develop_project
+from .video_renderer import render_storyboard_video
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -162,6 +165,40 @@ def export_screenplay(project_id: str):
         media_type="text/markdown; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="screenplay-{project.id}.md"'},
     )
+
+
+@app.post("/api/projects/{project_id}/render-video")
+def render_project_video(project_id: str):
+    """Render a free local storyboard animatic MP4 from the approved scene plan."""
+    project = read_project(project_id)
+    if project is None:
+        raise HTTPException(404, "Project not found")
+    try:
+        video_path = render_storyboard_video(project)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(500, f"تعذر إنشاء ملف الفيديو: {type(exc).__name__}") from exc
+    return {
+        "status": "ready",
+        "kind": "storyboard_animatic",
+        "message": "تم إنشاء فيديو معاينة متحرك من المشاهد. هذا ليس توليداً بصرياً بنموذج text-to-video بعد.",
+        "video_url": f"/api/projects/{project_id}/video",
+        "download_url": f"/api/projects/{project_id}/video",
+        "duration_seconds": len(project.plan.get("scenes", [])) * 4,
+    }
+
+@app.get("/api/projects/{project_id}/video")
+def get_project_video(project_id: str):
+    project = read_project(project_id)
+    if project is None:
+        raise HTTPException(404, "Project not found")
+    safe_id = re.sub(r"[^a-zA-Z0-9_-]", "", str(project.id))
+    video_path = Path("/tmp/ai-studio-cinema-videos") / f"{safe_id}.mp4"
+    if not video_path.is_file():
+        raise HTTPException(404, "لم يتم توليد الفيديو بعد.")
+    return FileResponse(video_path, media_type="video/mp4",
+                        filename=f"ai-studio-cinema-{safe_id}.mp4")
 
 @app.post("/api/projects/{project_id}/advance", response_model=Project)
 def advance_project(project_id: str):
