@@ -7,6 +7,7 @@ from .orchestrator import next_stage, stage_progress
 from .planner import build_plan
 from .policy import CAPABILITIES, FREE_ONLY
 from .database import init_db, save_project, get_project as read_project, list_projects as read_projects
+from .ai_engine import ChatRequest, chat as ai_chat, ai_status
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -32,9 +33,18 @@ def health():
         "mode": "free_only_scaffold",
         "free_only": FREE_ONLY,
         "ai_generation": "not_integrated",
+        "ai_director": ai_status(),
         "planning_engine": "deterministic_outline",
         "project_storage": "sqlite",
     }
+
+@app.get("/api/ai/status")
+def ai_engine_status():
+    return ai_status()
+
+@app.post("/api/ai/chat")
+async def ai_director_chat(payload: ChatRequest):
+    return await ai_chat(payload)
 
 @app.get("/api/capabilities")
 def capabilities():
