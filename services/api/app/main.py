@@ -2,6 +2,7 @@ import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from .models import CreateProject, Project, Stage, UpdateProjectPlan
 from .orchestrator import next_stage, stage_progress
@@ -93,7 +94,6 @@ async def ai_develop(project_id: str, payload: AIDevelopRequest):
     project.status = "ai_draft_ready"
     return save_project(project)
 
-
 @app.patch("/api/projects/{project_id}/plan", response_model=Project)
 def update_project_plan(project_id: str, payload: UpdateProjectPlan):
     project = read_project(project_id)
@@ -107,6 +107,61 @@ def update_project_plan(project_id: str, payload: UpdateProjectPlan):
         raise HTTPException(422, str(exc)) from exc
     project.status = "script_edited"
     return save_project(project)
+
+@app.get("/api/projects/{project_id}/export/screenplay", response_class=PlainTextResponse)
+def export_screenplay(project_id: str):
+    """Export the approved screenplay draft as UTF-8 Markdown/plain text."""
+    project = read_project(project_id)
+    if project is None:
+        raise HTTPException(404, "Project not found")
+    plan = project.plan
+    if not isinstance(plan, dict):
+        raise HTTPException(409, "لا يوجد سيناريو لتصديره بعد. أنشئ المخطط أولاً.")
+
+    lines = [
+        f"# {plan.get('title') or project.title}",
+        "",
+        f"**نوع المشروع:** {project.kind.value}",
+        f"**اللغة:** {project.language}",
+        "",
+        "## الفكرة الرئيسية",
+        str(plan.get("logline") or project.idea),
+        "",
+        "## الملخص",
+        str(plan.get("synopsis") or ""),
+        "",
+        "## الشخصيات",
+    ]
+    for character in plan.get("characters", []):
+        if not isinstance(character, dict):
+            continue
+        lines.extend([
+            f"### {character.get('name', 'شخصية')}",
+            f"- الدور: {character.get('role', '')}",
+            f"- الوصف: {character.get('description', '')}",
+            f"- الدافع: {character.get('motivation', '')}",
+            "",
+        ])
+
+    lines.append("## المشاهد")
+    for index, scene in enumerate(plan.get("scenes", []), 1):
+        if not isinstance(scene, dict):
+            continue
+        lines.extend([
+            f"### المشهد {scene.get('number', index)}: {scene.get('title', '')}",
+            f"- المدة: {scene.get('duration_seconds', 0)} ثانية",
+            f"- الملخص: {scene.get('summary', '')}",
+            f"- الهدف الدرامي: {scene.get('purpose', '')}",
+            f"- التوجيه البصري: {scene.get('visual_direction', '')}",
+            f"- الصوت: {scene.get('audio_direction', '')}",
+            "",
+        ])
+
+    return PlainTextResponse(
+        "\n".join(lines).strip() + "\n",
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="screenplay-{project.id}.md"'},
+    )
 
 @app.post("/api/projects/{project_id}/advance", response_model=Project)
 def advance_project(project_id: str):
