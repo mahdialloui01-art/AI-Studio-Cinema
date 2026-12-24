@@ -2,39 +2,43 @@ import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from .models import CreateProject, Project, Stage
 from .orchestrator import next_stage, stage_progress
 from .planner import build_plan
 from .policy import CAPABILITIES, FREE_ONLY
 from .database import init_db, save_project, get_project as read_project, list_projects as read_projects
-from .ai_engine import ChatRequest, chat as ai_chat, ai_status
+from .ai_engine import ChatRequest, chat as ai_chat, ai_status, develop_project as ai_develop_project
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
     yield
 
-app = FastAPI(title="AI Studio Cinema API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="AI Studio Cinema API", version="0.4.0", lifespan=lifespan)
 origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "*").split(",") if v.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_credentials=True,
+    allow_credentials="*" not in origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+class AIDevelopRequest(BaseModel):
+    instruction: str = Field(default="", max_length=3000)
 
 @app.get("/health")
 def health():
     return {
         "status": "ok",
         "service": "AI Studio Cinema API",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "mode": "free_only_scaffold",
         "free_only": FREE_ONLY,
-        "ai_generation": "not_integrated",
+        "ai_generation": "requires_open_model_endpoint",
         "ai_director": ai_status(),
-        "planning_engine": "deterministic_outline",
+        "planning_engine": "deterministic_fallback_and_ai",
         "project_storage": "sqlite",
     }
 
@@ -75,6 +79,17 @@ def plan_project(project_id: str):
         raise HTTPException(409, "Planning is only available before production advances")
     project.plan = build_plan(project)
     project.status = "planned"
+    return save_project(project)
+
+@app.post("/api/projects/{project_id}/ai-develop", response_model=Project)
+async def ai_develop(project_id: str, payload: AIDevelopRequest):
+    project = read_project(project_id)
+    if project is None:
+        raise HTTPException(404, "Project not found")
+    if project.stage not in (Stage.planning, Stage.scripting):
+        raise HTTPException(409, "AI development is only available before production advances")
+    project.plan = await ai_develop_project(project, payload.instruction)
+    project.status = "ai_draft_ready"
     return save_project(project)
 
 @app.post("/api/projects/{project_id}/advance", response_model=Project)
