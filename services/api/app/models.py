@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from enum import Enum
 from uuid import uuid4
+from typing import Any
 from pydantic import BaseModel, Field
 
 class ProjectKind(str, Enum):
@@ -46,3 +47,4 @@ class Project(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     publish_approved: bool = False
     estimated_cost: float | None = None
+    plan: dict[str, Any] | None = None
