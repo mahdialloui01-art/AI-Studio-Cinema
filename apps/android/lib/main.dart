@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'ai_director_page.dart';
 
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8000');
 
@@ -87,7 +88,15 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('AI Studio Cinema', style: TextStyle(fontWeight: FontWeight.w800)),
-      actions: [IconButton(onPressed: _loadProjects, icon: const Icon(Icons.refresh_rounded)), const SizedBox(width: 8)],
+      actions: [
+        IconButton(
+          tooltip: 'AI Director',
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiDirectorPage())),
+          icon: const Icon(Icons.psychology_alt_rounded, color: Color(0xFFC4B5FD)),
+        ),
+        IconButton(onPressed: _loadProjects, icon: const Icon(Icons.refresh_rounded)),
+        const SizedBox(width: 8),
+      ],
     ),
     body: ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
