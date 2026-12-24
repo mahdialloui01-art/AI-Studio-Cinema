@@ -31,6 +31,126 @@ jobs:
       - name: Generate Android platform project
         run: flutter create --platforms=android --org com.aistudiocinema --project-name ai_studio_cinema .
 
+      - name: Add Android GPU diagnostics channel
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          files = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
+          if not files:
+              raise SystemExit("Flutter MainActivity.kt was not generated")
+          path = files[0]
+          old = path.read_text()
+          match = re.search(r"^package ([\\w.]+)", old, re.MULTILINE)
+          if not match:
+              raise SystemExit("Could not determine Android package name")
+          package = match.group(1)
+          source = """package __PACKAGE__
+
+          import android.app.ActivityManager
+          import android.content.Context
+          import android.opengl.EGL14
+          import android.opengl.EGLConfig
+          import android.opengl.EGLContext
+          import android.opengl.EGLDisplay
+          import android.opengl.EGLSurface
+          import android.opengl.GLES20
+          import android.os.Build
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+
+          class MainActivity : FlutterActivity() {
+              private val channelName = "ai_studio_cinema/device"
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+                      .setMethodCallHandler { call, result ->
+                          if (call.method == "getDeviceInfo") {
+                              try {
+                                  result.success(readDeviceInfo())
+                              } catch (error: Exception) {
+                                  result.error("DEVICE_INFO_FAILED", error.message, null)
+                              }
+                          } else {
+                              result.notImplemented()
+                          }
+                      }
+              }
+
+              private fun readDeviceInfo(): Map<String, Any?> {
+                  val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                  val memoryInfo = ActivityManager.MemoryInfo()
+                  activityManager.getMemoryInfo(memoryInfo)
+                  val eglInfo = readEglInfo()
+                  val renderer = eglInfo.first
+                  val software = renderer.lowercase().let {
+                      it.contains("swiftshader") || it.contains("llvmpipe") || it.contains("software rasterizer")
+                  }
+                  return mapOf(
+                      "available" to true,
+                      "model" to Build.MANUFACTURER + " " + Build.MODEL,
+                      "hardware" to Build.HARDWARE,
+                      "gpuRenderer" to renderer,
+                      "openGlVersion" to eglInfo.second,
+                      "softwareRenderer" to software,
+                      "totalRamMb" to (memoryInfo.totalMem / (1024L * 1024L)).toInt(),
+                      "appMemoryMb" to activityManager.memoryClass,
+                      "largeAppMemoryMb" to activityManager.largeMemoryClass,
+                      "androidSdk" to Build.VERSION.SDK_INT
+                  )
+              }
+
+              private fun readEglInfo(): Pair<String, String> {
+                  var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
+                  var context: EGLContext = EGL14.EGL_NO_CONTEXT
+                  var surface: EGLSurface = EGL14.EGL_NO_SURFACE
+                  try {
+                      display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+                      val versions = IntArray(2)
+                      if (display == EGL14.EGL_NO_DISPLAY ||
+                          !EGL14.eglInitialize(display, versions, 0, versions, 1)) {
+                          return Pair("غير متاح", "غير متاح")
+                      }
+                      val configAttributes = intArrayOf(
+                          EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                          EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+                          EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8,
+                          EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_NONE
+                      )
+                      val configs = arrayOfNulls<EGLConfig>(1)
+                      val count = IntArray(1)
+                      if (!EGL14.eglChooseConfig(display, configAttributes, 0, configs, 0, 1, count, 0) || count[0] == 0) {
+                          return Pair("غير متاح", "غير متاح")
+                      }
+                      val contextAttributes = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
+                      context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT, contextAttributes, 0)
+                      val surfaceAttributes = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
+                      surface = EGL14.eglCreatePbufferSurface(display, configs[0], surfaceAttributes, 0)
+                      if (context == EGL14.EGL_NO_CONTEXT || surface == EGL14.EGL_NO_SURFACE ||
+                          !EGL14.eglMakeCurrent(display, surface, surface, context)) {
+                          return Pair("غير متاح", "غير متاح")
+                      }
+                      val renderer = GLES20.glGetString(GLES20.GL_RENDERER) ?: "غير معروف"
+                      val version = GLES20.glGetString(GLES20.GL_VERSION) ?: "غير معروف"
+                      return Pair(renderer, version)
+                  } finally {
+                      if (display != EGL14.EGL_NO_DISPLAY) {
+                          EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                          if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
+                          if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
+                          EGL14.eglTerminate(display)
+                      }
+                  }
+              }
+          }
+          """
+          path.write_text(source.replace("__PACKAGE__", package))
+          print(f"Installed GPU diagnostics channel in {path}")
+          PY
+
       - name: Ensure release internet permission
         run: |
           python3 - <<'PY'
