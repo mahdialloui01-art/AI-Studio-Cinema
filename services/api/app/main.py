@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from .models import CreateProject, Project, Stage
+from .models import CreateProject, Project, Stage, UpdateProjectPlan
 from .orchestrator import next_stage, stage_progress
 from .planner import build_plan
 from .policy import CAPABILITIES, FREE_ONLY
