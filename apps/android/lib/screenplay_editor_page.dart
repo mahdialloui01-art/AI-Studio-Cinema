@@ -122,6 +122,7 @@ class _ScreenplayEditorPageState extends State<ScreenplayEditorPage> {
         Uri.parse('$_editorApiBaseUrl/api/projects/${widget.projectId}/plan'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'plan': {
+          ..._planData,
           'title': _title.text.trim(),
           'logline': _logline.text.trim(),
           'synopsis': _synopsis.text.trim(),
