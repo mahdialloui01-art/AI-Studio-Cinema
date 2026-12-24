@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'ai_director_page.dart';
+import 'project_detail_page.dart';
 
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8000');
 
@@ -163,6 +164,13 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
             title: Text(project['title']?.toString() ?? 'مشروع'),
             subtitle: Text('المرحلة: ${project['stage'] ?? 'planning'}'),
             trailing: Text('${project['progress'] ?? 0}%'),
+            onTap: () {
+              final id = project['id']?.toString();
+              if (id == null || id.isEmpty) return;
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ProjectDetailPage(projectId: id),
+              ));
+            },
           ),
         )),
         const SizedBox(height: 18),
