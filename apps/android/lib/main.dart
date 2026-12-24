@@ -105,6 +105,8 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
             Text('من فكرتك إلى عالم سينمائي', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
             SizedBox(height: 8),
             Text('اكتب الفكرة. نظّم القصة والشخصيات والمشاهد، ثم راجع العمل قبل النشر.', style: TextStyle(color: Color(0xFFD1D5DB), height: 1.6)),
+            SizedBox(height: 14),
+            Row(children: [Icon(Icons.verified_user_outlined, color: Color(0xFF86EFAC), size: 18), SizedBox(width: 7), Text('نسخة مجانية فقط — لا دفع تلقائي', style: TextStyle(color: Color(0xFFBBF7D0), fontWeight: FontWeight.w600))]),
           ]),
         ),
         const SizedBox(height: 22),
@@ -155,7 +157,7 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
           ),
         )),
         const SizedBox(height: 18),
-        const Text('تنبيه: هذه نسخة أولية لإدارة المشاريع. توليد الفيديو والصوت الفعلي وربط خدمات الذكاء الاصطناعي سيضاف بعد تحديد المزود والتكلفة.', style: TextStyle(color: Colors.white38, fontSize: 12, height: 1.5)),
+        const Text('شفافية الإنتاج: إدارة المشاريع متاحة حالياً. توليد النصوص والصور والفيديو والصوت لم يُربط بعد. سنستخدم موارد ونماذج مجانية فقط؛ إذا لم تتوفر GPU مجانية، ينتظر الإنتاج أو يتوقف مؤقتاً دون أي رسوم.', style: TextStyle(color: Colors.white38, fontSize: 12, height: 1.5)),
       ],
     ),
   );
