@@ -27,8 +27,8 @@ def _draw_text(draw, xy, text, font, fill, spacing=8):
         return
     try:
         draw.multiline_text(xy, text, font=font, fill=fill, spacing=spacing,
-                            direction="rtl" if re.search(r"[\\u0600-\\u06ff]", text) else "ltr",
-                            align="right" if re.search(r"[\\u0600-\\u06ff]", text) else "left")
+                            direction="rtl" if re.search(r"[\u0600-\u06ff]", text) else "ltr",
+                            align="right" if re.search(r"[\u0600-\u06ff]", text) else "left")
     except (TypeError, ValueError):
         draw.multiline_text(xy, text, font=font, fill=fill, spacing=spacing)
 
