@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'ai_director_page.dart';
 import 'project_detail_page.dart';
+import 'device_gpu_panel.dart';
 
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8000');
 
@@ -119,6 +120,8 @@ class _CinemaHomePageState extends State<CinemaHomePage> {
             Row(children: [Icon(Icons.verified_user_outlined, color: Color(0xFF86EFAC), size: 18), SizedBox(width: 7), Text('نسخة مجانية فقط — لا دفع تلقائي', style: TextStyle(color: Color(0xFFBBF7D0), fontWeight: FontWeight.w600))]),
           ]),
         ),
+        const SizedBox(height: 18),
+        const DeviceGpuPanel(),
         const SizedBox(height: 22),
         const Text('ابدأ مشروعاً جديداً', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
