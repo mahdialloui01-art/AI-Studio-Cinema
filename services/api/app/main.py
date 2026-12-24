@@ -8,7 +8,7 @@ from .orchestrator import next_stage, stage_progress
 from .planner import build_plan
 from .policy import CAPABILITIES, FREE_ONLY
 from .database import init_db, save_project, get_project as read_project, list_projects as read_projects
-from .ai_engine import ChatRequest, chat as ai_chat, ai_status, develop_project as ai_develop_project
+from .ai_engine import ChatRequest, chat as ai_chat, ai_status\nfrom .ai_development import develop_project as ai_develop_project
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
