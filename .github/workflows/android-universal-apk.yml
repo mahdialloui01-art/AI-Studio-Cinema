@@ -42,7 +42,7 @@ jobs:
               raise SystemExit("Flutter MainActivity.kt was not generated")
           path = files[0]
           old = path.read_text()
-          match = re.search(r"^package ([\\w.]+)", old, re.MULTILINE)
+          match = re.search(r"^package ([A-Za-z0-9_.]+)", old, re.MULTILINE)
           if not match:
               raise SystemExit("Could not determine Android package name")
           package = match.group(1)
