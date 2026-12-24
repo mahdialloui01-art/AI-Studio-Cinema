@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'screenplay_editor_page.dart';
 
 const _projectApiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
@@ -94,6 +95,17 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                         Chip(label: Text('الحالة: ${_project!['status'] ?? 'queued'}')),
                       ]),
                     ]),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _working || plan == null ? null : () async {
+                      await Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => ScreenplayEditorPage(projectId: widget.projectId),
+                      ));
+                      if (mounted) _load();
+                    },
+                    icon: const Icon(Icons.edit_note),
+                    label: const Text('فتح محرر السيناريو'),
                   ),
                   const SizedBox(height: 18),
                   const Text('تطوير القصة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
