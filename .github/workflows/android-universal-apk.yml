@@ -31,6 +31,23 @@ jobs:
       - name: Generate Android platform project
         run: flutter create --platforms=android --org com.aistudiocinema --project-name ai_studio_cinema .
 
+      - name: Ensure release internet permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.INTERNET"/>\\n'
+          if "android.permission.INTERNET" not in text:
+              text = text.replace("<manifest", "<manifest", 1)
+              marker = "    <application"
+              if marker not in text:
+                  raise SystemExit("Android manifest application tag not found")
+              text = text.replace(marker, permission + marker, 1)
+              manifest.write_text(text)
+          print("INTERNET permission is present in release manifest")
+          PY
+
       - name: Install dependencies
         run: flutter pub get
 
