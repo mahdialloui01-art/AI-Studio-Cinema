@@ -1,8 +1,12 @@
-# Android app
-Flutter application shell will live here. The phone is the control/review console; long-running media generation belongs on cloud workers, not on the handset.
+# Android app (Flutter)
+Arabic RTL control console for AI Studio Cinema. The phone handles project creation and review; long-running media generation belongs on cloud workers.
 
-Create the Flutter project with:
+## Build
 ```bash
-flutter create --org com.aistudiocinema --project-name ai_studio_cinema .
+cd apps/android
+flutter pub get
+flutter run --dart-define=API_BASE_URL=https://YOUR-API.onrender.com
 ```
-Then implement Arabic RTL screens and connect to the API.
+For Android emulator local API use the default `http://10.0.2.2:8000`.
+
+The current screen creates projects and lists their pipeline status. Real AI media generation is not connected yet.
