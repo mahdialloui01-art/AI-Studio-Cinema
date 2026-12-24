@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from .models import CreateProject, Project, Stage
 from .orchestrator import next_stage, stage_progress
+from .policy import CAPABILITIES, FREE_ONLY
 
 app = FastAPI(title="AI Studio Cinema API", version="0.1.0")
 origins = [v.strip() for v in os.getenv("CORS_ORIGINS", "*").split(",") if v.strip()]
@@ -11,7 +12,12 @@ PROJECTS: dict[str, Project] = {}
 
 @app.get("/health")
 def health():
-    return {"status":"ok","service":"AI Studio Cinema API","mode":"scaffold"}
+    return {"status":"ok","service":"AI Studio Cinema API","mode":"free_only_scaffold","free_only":FREE_ONLY,"ai_generation":"not_integrated"}
+
+@app.get("/api/capabilities")
+def capabilities():
+    """Expose honest feature status and the no-paid-services policy."""
+    return CAPABILITIES
 
 @app.post("/api/projects", response_model=Project, status_code=201)
 def create_project(payload: CreateProject):
