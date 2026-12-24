@@ -1,8 +1,4 @@
-"""Product-level guardrails for the free-only edition.
-
-This module does not provide AI generation. It makes the current product policy
-explicit so paid integrations cannot be enabled accidentally by the scaffold.
-"""
+"""Product-level guardrails for the free-only edition."""
 FREE_ONLY = True
 PAID_PROVIDERS_ENABLED = False
 AUTOMATIC_BILLING_ENABLED = False
@@ -15,6 +11,7 @@ CAPABILITIES = {
     "youtube_publish_requires_explicit_approval": YOUTUBE_PUBLISH_REQUIRES_APPROVAL,
     "modules": {
         "project_management": "available",
+        "text_planning": "deterministic_outline_template",
         "text_generation": "not_integrated",
         "image_generation": "not_integrated",
         "video_generation": "not_integrated",
